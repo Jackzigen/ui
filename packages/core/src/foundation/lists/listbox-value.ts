@@ -108,7 +108,25 @@ function createValueSelection(config: {
   let restoring: Restoring | undefined
   let stopWaiting: (() => void) | undefined
   let filling = false
+  let changed = false
+  let lastValue = store.get().value
+  const keyList = (value: unknown) =>
+    [...listOf(value)].map((item) => toKey(item)).join("\n")
   onDestroy(stopRestoring)
+  onDestroy(
+    store.subscribe(() => {
+      const { value } = store.get()
+      if (
+        !changed &&
+        !filling &&
+        value !== lastValue &&
+        keyList(value) !== keyList(lastValue)
+      ) {
+        changed = true
+      }
+      lastValue = value
+    })
+  )
 
   // A list that starts or stops holding several values keeps what was chosen,
   // in its new shape, unless the value is controlled.
@@ -250,6 +268,9 @@ function createValueSelection(config: {
     // The keys of a value, for attributes that render from a state snapshot.
     keysOf: (value: unknown) => memoFor(value).keys,
     isSelected,
+    // Whether the value changed since the list was made, so a check shown
+    // from the start doesn't animate in.
+    isChanged: () => changed,
     labelOf,
     // Each value's label, the same list while nothing changed, so a part that reads it doesn't re-render.
     labels() {
