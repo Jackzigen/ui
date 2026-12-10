@@ -110,23 +110,23 @@ function createValueSelection(config: {
   let filling = false
   let changed = false
   let lastValue = store.get().value
-  const keyList = (value: unknown) =>
-    [...listOf(value)].map((item) => toKey(item)).join("\n")
+  let lastKeys: string | undefined
+  const keyList = (value: unknown) => memoFor(value).keys.join("\n")
+  const stopWatching = store.subscribe(() => {
+    const { value } = store.get()
+    if (value === lastValue) {
+      return
+    }
+    const before = (lastKeys ??= keyList(lastValue))
+    lastKeys = keyList(value)
+    lastValue = value
+    if (!filling && lastKeys !== before) {
+      changed = true
+      stopWatching()
+    }
+  })
   onDestroy(stopRestoring)
-  onDestroy(
-    store.subscribe(() => {
-      const { value } = store.get()
-      if (
-        !changed &&
-        !filling &&
-        value !== lastValue &&
-        keyList(value) !== keyList(lastValue)
-      ) {
-        changed = true
-      }
-      lastValue = value
-    })
-  )
+  onDestroy(stopWatching)
 
   // A list that starts or stops holding several values keeps what was chosen,
   // in its new shape, unless the value is controlled.
