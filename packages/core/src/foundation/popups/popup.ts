@@ -1699,21 +1699,28 @@ function createPopupLayer<
       focusPending = true
     }
     // A popup inside this one that showed first, like nested dialogs mounted
-    // open in one commit, shows again, so it lands above this one and nests under it.
-    // Only the nearest ones: each shows the popups inside it again in turn.
-    const inside = activeLayers().filter(
-      (other) => other !== own && showsAgain.get(other)?.inside(host)
-    )
-    for (const other of inside) {
-      const shows = showsAgain.get(other)!
-      const nested = inside.some(
-        (mid) =>
-          mid !== other && mid.el instanceof HTMLElement && shows.inside(mid.el)
-      )
-      if (!nested) {
-        shows.again()
+    // open in one commit, shows again so it lands above this one, once the
+    // commit's refs say where each renders. Each shows its nearest ones again.
+    queueMicrotask(() => {
+      if (layer !== own) {
+        return
       }
-    }
+      const inside = activeLayers().filter(
+        (other) => other !== own && showsAgain.get(other)?.inside(host)
+      )
+      for (const other of inside) {
+        const shows = showsAgain.get(other)!
+        const nested = inside.some(
+          (mid) =>
+            mid !== other &&
+            mid.el instanceof HTMLElement &&
+            shows.inside(mid.el)
+        )
+        if (!nested) {
+          shows.again()
+        }
+      }
+    })
     // Children bind in the same commit. Focus once they have.
     queueMicrotask(() => initialFocus(config.initialFocus, config.chosenFocus))
 
