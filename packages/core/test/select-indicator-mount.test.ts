@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, test } from "vitest"
 import { select } from "../src/components/select/select"
+import { selectItemIndicator } from "../src/components/select/select-parts"
 import { bind } from "../src/foundation/kernel/part"
 
 Element.prototype.getAnimations ??= () => []
@@ -18,6 +19,8 @@ test("the check of an item selected from the start shows without animating in, a
     items: fruits,
     defaultValue: "banana",
   })
+  instance.use(selectItemIndicator)
+  expect(instance.api.getValue()).toBe("banana")
   const first = document.body.appendChild(document.createElement("span"))
   const unbindFirst = bind(
     instance.part("item-indicator", { item: "banana" }),
