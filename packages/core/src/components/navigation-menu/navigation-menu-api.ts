@@ -189,6 +189,15 @@ function navigationMenuApiBody(
     }
     const from = lastValue
     lastValue = state.value
+    // A switch, like a hover onto another trigger, leaves focus where it was,
+    // even on the page, unless it was in the panel that closes.
+    const previous =
+      from !== null && state.value !== null && !state.viewport
+        ? surfaces.get(from)
+        : undefined
+    if (previous && !previous.element()?.contains(document.activeElement)) {
+      previous.returnFocus(false)
+    }
     store.set(followUp(from, state))
     if (state.value === null) {
       closedAt = performance.now()
