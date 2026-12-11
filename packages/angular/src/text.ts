@@ -1,4 +1,12 @@
-import { effect, ElementRef, inject, signal, TemplateRef } from "@angular/core"
+import {
+  effect,
+  ElementRef,
+  inject,
+  signal,
+  TemplateRef,
+  untracked,
+} from "@angular/core"
+import { applyAttrs } from "@ui-sdk/core/renderer"
 
 // Fills an element the author left empty with its part's text, like a field
 // error's browser message. `marker` says the text is ours, so hydration keeps
@@ -61,25 +69,22 @@ function moveAttributes(names: readonly string[]) {
 
 // Keeps names the author bound on a part, like `[aria-label]`, on an element
 // inside it. `skip` leaves a name to whatever else writes it, like a field.
+// Core writes them, first, so none passes for one written on the element.
 function bindAttributes(
   el: HTMLElement,
   attributes: () => Record<string, string | undefined>,
   skip: (name: string) => boolean
 ) {
-  const written = new Set<string>()
-  effect(() => {
-    for (const [name, value] of Object.entries(attributes())) {
-      if (skip(name)) {
-        continue
-      }
-      if (value !== undefined) {
-        el.setAttribute(name, value)
-        written.add(name)
-      } else if (written.delete(name)) {
-        el.removeAttribute(name)
-      }
-    }
-  })
+  const write = () =>
+    applyAttrs(
+      el,
+      Object.fromEntries(
+        Object.entries(attributes()).filter(([name]) => !skip(name))
+      ),
+      "names"
+    )
+  untracked(write)
+  effect(write)
 }
 
 export { bindAttributes, moveAttributes, useBlank, useText }
