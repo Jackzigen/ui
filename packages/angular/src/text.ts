@@ -1,11 +1,4 @@
-import {
-  effect,
-  ElementRef,
-  inject,
-  signal,
-  TemplateRef,
-  untracked,
-} from "@angular/core"
+import { effect, ElementRef, inject, signal, TemplateRef } from "@angular/core"
 import { applyAttrs } from "@ui-sdk/core/renderer"
 
 // Fills an element the author left empty with its part's text, like a field
@@ -69,13 +62,12 @@ function moveAttributes(names: readonly string[]) {
 
 // Keeps names the author bound on a part, like `[aria-label]`, on an element
 // inside it. `skip` leaves a name to whatever else writes it, like a field.
-// Core writes them, first, so none passes for one written on the element.
 function bindAttributes(
   el: HTMLElement,
   attributes: () => Record<string, string | undefined>,
   skip: (name: string) => boolean
 ) {
-  const write = () =>
+  effect(() =>
     applyAttrs(
       el,
       Object.fromEntries(
@@ -83,8 +75,7 @@ function bindAttributes(
       ),
       "names"
     )
-  untracked(write)
-  effect(write)
+  )
 }
 
 export { bindAttributes, moveAttributes, useBlank, useText }

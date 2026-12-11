@@ -89,9 +89,9 @@ function useJoinField() {
         const merged = part.slot({
           ...props,
           id: undefined,
-          // The author's `aria-label`, not one the control renders, like a
-          // read-only rating's score, which would pass for the author's.
-          "aria-label": label?.() ?? undefined,
+          // With `label`, only what it returns is the author's, not a label
+          // the control renders, like a read-only rating's score.
+          "aria-label": label ? (label() ?? undefined) : props["aria-label"],
           "aria-labelledby": madeLabel(labelledBy) ? undefined : labelledBy,
         })
         return {
