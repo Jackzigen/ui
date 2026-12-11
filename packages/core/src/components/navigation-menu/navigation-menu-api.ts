@@ -16,6 +16,10 @@ import {
 } from "../../foundation/popups/popup-features"
 import { restoreFocus } from "../../foundation/kernel/modality"
 import {
+  activeElement,
+  composedContains,
+} from "../../foundation/platform/platform"
+import {
   modalTriple,
   openerOf,
   prepareReset,
@@ -195,7 +199,9 @@ function navigationMenuApiBody(
       from !== null && state.value !== null && !state.viewport
         ? surfaces.get(from)
         : undefined
-    if (previous && !previous.element()?.contains(document.activeElement)) {
+    const panel = previous?.element()
+    const active = panel && activeElement()
+    if (previous && !(panel && active && composedContains(panel, active))) {
       previous.returnFocus(false)
     }
     store.set(followUp(from, state))
