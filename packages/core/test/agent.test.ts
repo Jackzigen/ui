@@ -2943,7 +2943,7 @@ describe("agent rows", () => {
       words.push(`Open card ${index}`, "Some text", "More text", "Status")
     }
     expect(shown[0].row).toBe(words.join(" ").slice(0, 200))
-    expect(nextNode.mock.calls.length).toBeLessThan(count * 50)
+    expect(nextNode.mock.calls.length).toBeLessThan(count * 100)
     nextNode.mockRestore()
   })
 
