@@ -1024,9 +1024,11 @@ function usePrimitive<P extends Primitive>(
     slot(name, props = noProps as never, user = {}) {
       // The elements the package writes inside a part are given theirs too,
       // by the nearest provider, which may sit inside the root.
-      const near = useGiven(primitive) ?? given
-      if (near) {
-        user = giving!.props(near, name, user)
+      if (giving) {
+        const near = useGiven(primitive) ?? given
+        if (near) {
+          user = giving.props(near, name, user)
+        }
       }
       const [own, attrs] = slotParts(
         instance,
