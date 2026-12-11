@@ -3186,6 +3186,81 @@ describe("agent act", () => {
     expect([jane.get().checked, other.get().checked]).toEqual([false, false])
   })
 
+  describe("exact ref", () => {
+    function mountRows(titles: string[], prefix = "Finish ") {
+      const table = document.createElement("table")
+      const tbody = table.appendChild(document.createElement("tbody"))
+      document.body.append(table)
+      const pressed: string[] = []
+      for (const [index, title] of titles.entries()) {
+        const tr = tbody.appendChild(document.createElement("tr"))
+        const td = tr.appendChild(document.createElement("td"))
+        const el = td.appendChild(document.createElement("button"))
+        el.textContent = `${prefix}${title}`
+        const instance = button({ id: `row-${index}` })
+        el.addEventListener("click", () => pressed.push(title))
+        cleanups.push(bind(instance.part("root"), el), () => instance.destroy())
+      }
+      return pressed
+    }
+
+    test("=Finish Dune presses the Dune row", async () => {
+      const agent = createAgent()
+      const pressed = mountRows(["Dune", "Dune Messiah"])
+      const outcome = await agent.act({
+        steps: [{ ref: "=Finish Dune", action: "press" }],
+      })
+      expect(outcome.ok, outcome.error?.message).toBe(true)
+      expect(pressed).toEqual(["Dune"])
+    })
+
+    test("=Finish Dune Messiah presses the Messiah row", async () => {
+      const agent = createAgent()
+      const pressed = mountRows(["Dune", "Dune Messiah"])
+      const outcome = await agent.act({
+        steps: [{ ref: "=Finish Dune Messiah", action: "press" }],
+      })
+      expect(outcome.ok, outcome.error?.message).toBe(true)
+      expect(pressed).toEqual(["Dune Messiah"])
+    })
+
+    test("=No Such Label fails with the plain name", async () => {
+      const agent = createAgent()
+      mountRows(["Dune", "Dune Messiah"])
+      const outcome = await agent.act({
+        steps: [{ ref: "=No Such Label", action: "press" }],
+      })
+      expect(outcome.ok).toBe(false)
+      expect(outcome.error?.message).toContain('No component "No Such Label"')
+      expect(outcome.error?.message).not.toContain("=No")
+    })
+
+    test("=Pay with two equal labels still refuses with the plain name", async () => {
+      const agent = createAgent()
+      const pressed = mountRows(["Pay", "Pay"], "")
+      const outcome = await agent.act({
+        steps: [{ ref: "=Pay", action: "press" }],
+      })
+      expect(outcome.ok).toBe(false)
+      expect(outcome.error?.message).toContain('"Pay" names 2 components')
+      expect(outcome.error?.message).not.toContain("=Pay")
+      expect(pressed).toEqual([])
+    })
+
+    test("without =, Finish Dune still refuses with names 2 components", async () => {
+      const agent = createAgent()
+      const pressed = mountRows(["Dune", "Dune Messiah"])
+      const outcome = await agent.act({
+        steps: [{ ref: "Finish Dune", action: "press" }],
+      })
+      expect(outcome.ok).toBe(false)
+      expect(outcome.error?.message).toContain(
+        '"Finish Dune" names 2 components'
+      )
+      expect(pressed).toEqual([])
+    })
+  })
+
   test("an open component whose label only holds the words doesn't beat the exact label", async () => {
     const agent = createAgent()
     const el = document.body.appendChild(document.createElement("button"))

@@ -1269,19 +1269,25 @@ function createAgent(
     text?: string,
     where?: (found: ReturnType<typeof scan>[number]) => boolean
   ) => {
+    let name = ref
+    if (ref.startsWith("=")) {
+      name = ref.slice(1)
+    }
+    const exactOnly = name !== ref
     // `live` first: a component that just came back takes its old ref there.
     const shown = where ? live().filter(where) : live()
-    const byRef = shown.find(({ entry }) => entry.ref === ref)
+    const byRef = shown.find(({ entry }) => entry.ref === name)
     if (byRef) {
       return byRef
     }
-    const needle = fold(ref)
-    const words = wordsOf(ref)
+    const needle = fold(name)
+    const words = wordsOf(name)
     const tiers = [
       shown.filter(
         ({ entry }) =>
           (entry.label && fold(entry.label) === needle) ||
-          (words.trim() &&
+          (!exactOnly &&
+            words.trim() &&
             wordsOf(`${entry.label ?? ""} ${entry.row ?? ""}`).includes(words))
       ),
       // Then by an item it offers, like the accordion with an Email section.
@@ -1356,6 +1362,10 @@ function createAgent(
           return own
         }
       }
+      // An exact name is the page's own word, so it beats a row holding the same words.
+      if (exactOnly && exact.length === 1) {
+        return exact[0]
+      }
       // A label beats the components beside it on its row, whose rows hold
       // its words only because it is there, like a row's other button.
       const [labelled, ...twins] = exact
@@ -1380,12 +1390,12 @@ function createAgent(
         return pressed[0]
       }
       if (near.length > 1 && !reached.length) {
-        throw covered(`"${ref}"`)
+        throw covered(`"${name}"`)
       }
       if (near.length > 1) {
         const more = near.length - mostNamed
         throw new Error(
-          `"${ref}" names ${near.length} components: ${near.slice(0, mostNamed).map(placed).join(", ")}${more > 0 ? `, and ${more} more` : ""}. Use a ref${near.some(({ entry }) => entry.sections?.length) ? `, or put its section first, like "${near.map(({ entry }) => entry.sections?.at(-1)).find(Boolean)} > ${ref}"` : ""}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.`
+          `"${name}" names ${near.length} components: ${near.slice(0, mostNamed).map(placed).join(", ")}${more > 0 ? `, and ${more} more` : ""}. Use a ref${near.some(({ entry }) => entry.sections?.length) ? `, or put its section first, like "${near.map(({ entry }) => entry.sections?.at(-1)).find(Boolean)} > ${name}"` : ""}. A page tells them apart with a word in one label the other lacks, like a verb or the row's name.`
         )
       }
     }
@@ -1395,12 +1405,13 @@ function createAgent(
       (entry) =>
         entry.offLimits &&
         (fold(entry.label ?? "") === needle ||
-          (words.trim() &&
+          (!exactOnly &&
+            words.trim() &&
             wordsOf(`${entry.label ?? ""} ${entry.row ?? ""}`).includes(words)))
     )
     if (offLimits) {
       throw new Error(
-        `"${ref}" isn't available to agents here. Ask the person.`
+        `"${name}" isn't available to agents here. Ask the person.`
       )
     }
     const labels = shown.map(({ entry }) => entry.label).filter(Boolean)
@@ -1421,7 +1432,7 @@ function createAgent(
     })
     const over = shown.some(({ parts }) => isInert(parts)) ? above() : undefined
     const buttons = over ? buttonsOf(over.parts).map(textOrName) : []
-    const none = `No component "${ref}" on the page. Its labels: ${[...new Set(labels)].slice(0, mostNamed).join(", ") || "none"}.`
+    const none = `No component "${name}" on the page. Its labels: ${[...new Set(labels)].slice(0, mostNamed).join(", ") || "none"}.`
     const cover = over
       ? ` ${over.entry.label ?? over.entry.component} (${over.entry.ref}) is open over the rest of the page${buttons.length ? `, with the buttons ${buttons.join(", ")}` : ""}: finish it or close it before a step on what it covers.`
       : ""
@@ -2219,24 +2230,27 @@ function createAgent(
   // `find`, then behind closed places, where the one way to the component
   // opens again. A name two places share, like Deploy failures under Email
   // and under Slack, is refused, not guessed.
-  async function reveal(ref: string, action?: string, text?: string) {
-    const scope = scoped(ref)
+  async function reveal(rawRef: string, action?: string, text?: string) {
+    const exactOnly = rawRef.startsWith("=")
+    const plain = exactOnly ? rawRef.slice(1) : rawRef
+    const scope = scoped(plain)
     // A name with its place matches a whole label, never words in a row: one
     // someone wrote, like a member named "Email Deploy failures", would take the step.
     const whole =
       scope &&
       ((found: ReturnType<typeof scan>[number]) =>
-        fold(found.entry.label ?? "") === fold(ref))
+        fold(found.entry.label ?? "") === fold(plain))
     try {
-      return find(ref, action, text, whole)
+      return find(rawRef, action, text, whole)
     } catch (missing) {
       if (!unfound.has(missing as Error)) {
         throw missing
       }
-      const name = scope?.name ?? ref
+      const name = scope?.name ?? plain
+      const ref = exactOnly ? `=${name}` : name
       if (scope) {
         try {
-          return find(name, action, text, scope.within)
+          return find(ref, action, text, scope.within)
         } catch (outside) {
           if (!unfound.has(outside as Error)) {
             throw outside
@@ -2246,12 +2260,12 @@ function createAgent(
       const fresh = (found: ReturnType<typeof scan>[number]) =>
         !isInert(found.parts) && (scope?.within(found) ?? true)
       // One on the page comes before a look, which leaves the tab a person is on.
-      const [here, ...alike] = scope ? [] : splits(ref, false)
+      const [here, ...alike] = scope ? [] : splits(plain, false)
       if (here && !alike.length) {
         return find(here.name, action, text, here.within)
       }
       const [way, ...others] = await behind(() =>
-        shows(name, action, text, fresh)
+        shows(ref, action, text, fresh)
       )
       const named = (way: Place[]) =>
         way.map((place) => place.item.label).join(" > ")
@@ -2266,7 +2280,7 @@ function createAgent(
             `No "${name}" in a section or tab named like "${scope.place}".`
           )
         }
-        const [split, ...more] = splits(ref, true)
+        const [split, ...more] = splits(plain, true)
         if (!split || more.length) {
           throw partial ? missing : notFound(unfound.get(missing as Error)!)
         }
@@ -2286,7 +2300,7 @@ function createAgent(
       for (const place of way) {
         await enter(place)
       }
-      return find(name, action, text, fresh)
+      return find(ref, action, text, fresh)
     }
   }
 
