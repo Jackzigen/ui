@@ -101,3 +101,20 @@ test("a listbox destroyed while a scrolled-out option waits stops listening", as
   expect(removed).toHaveBeenCalledWith("focusin", expect.any(Function), true)
   removed.mockRestore()
 })
+
+// An adapter's leaves run while the owner's cleanup does, so a leaf the owner
+// queues lands after the engine is gone and the watch would outlive the list.
+test("a leaf queued by the owner's own cleanup starts no watch", async () => {
+  const { store, listbox, render, destroy } = list()
+  const row = render("banana")
+  listbox.highlight(itemKey("banana"))
+  row.el.focus()
+  row.el.remove()
+  row.leave()
+  destroy()
+  const watch = vi.spyOn(document, "addEventListener")
+  await settle()
+  expect(store.get().highlighted).toBe(itemKey("banana"))
+  expect(watch).not.toHaveBeenCalled()
+  watch.mockRestore()
+})

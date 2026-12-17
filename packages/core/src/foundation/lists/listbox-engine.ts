@@ -1035,7 +1035,9 @@ function createListboxEngine(
   function flushLeaves() {
     const batch = pendingLeaves
     pendingLeaves = undefined
-    if (!batch) {
+    // A batch queued before the owner's cleanup runs lands after it, and the
+    // engine can't take the return watch to the grave with it.
+    if (!batch || destroyed) {
       return
     }
     for (let index = 0; index < batch.length; index++) {
@@ -1043,8 +1045,13 @@ function createListboxEngine(
     }
   }
 
+  let destroyed = false
   let unwatchReturn: (() => void) | undefined
-  config.onDestroy?.(() => unwatchReturn?.())
+  config.onDestroy?.(() => {
+    destroyed = true
+    pendingLeaves = undefined
+    unwatchReturn?.()
+  })
 
   // A highlighted item that mounts late, like in a virtualized list, takes focus.
   function focusWhenMounted(key: string, el: HTMLElement) {
