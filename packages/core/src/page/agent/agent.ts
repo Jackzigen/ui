@@ -4046,9 +4046,11 @@ function createAgent(
      * together. A step names its component by ref, or by its label or row
      * text, whole words regardless of case and accents, so it can reach one
      * an earlier step brought onto the page. Stops at the first step that
-     * fails, and says which. A call or a step with the wrong shape, like a
-     * value outside `args`, fails before any step runs. When `signal` aborts,
-     * a step waiting on `allow` fails as cancelled and later steps don't run.
+     * fails, and says which. The steps before a failed one stay applied, and
+     * the result's `steps` lists the ones that ran, so a retry sends the
+     * rest. A call or a step with the wrong shape, like a value outside
+     * `args`, fails before any step runs. When `signal` aborts, a step
+     * waiting on `allow` fails as cancelled and later steps don't run.
      */
     act: (input: { steps: AgentStep[] }, options?: { signal?: AbortSignal }) =>
       askingToo(
